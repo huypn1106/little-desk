@@ -1,0 +1,435 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validUserProfile(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'email',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() <= 320
+        && (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 2048))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
+    function isPersonalTaskOwner(data) {
+      return signedIn()
+        && data.ownerId == request.auth.uid
+        && data.workspaceId == null;
+    }
+
+    function isSharedTaskMember(data) {
+      return signedIn()
+        && data.workspaceId is string
+        && isWorkspaceMember(data.workspaceId);
+    }
+
+    function validTaskCommon(data) {
+      return data.keys().hasAll([
+          'title',
+          'description',
+          'status',
+          'priority',
+          'dueDate',
+          'ownerId',
+          'assigneeId',
+          'createdBy',
+          'workspaceId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'description',
+          'status',
+          'priority',
+          'progress',
+          'isArchived',
+          'dueDate',
+          'ownerId',
+          'assigneeId',
+          'createdBy',
+          'workspaceId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string
+        && data.title.trim().size() >= 1
+        && data.title.size() <= 240
+        && data.description is string
+        && data.description.size() <= 4000
+        && data.status in ['todo', 'doing', 'review', 'done']
+        && data.priority in ['low', 'normal', 'high']
+        && (!('progress' in data) || (data.progress is int && data.progress >= 0 && data.progress <= 100))
+        && (!('isArchived' in data) || data.isArchived is bool)
+        && (data.dueDate == null || data.dueDate is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validPersonalTask(data) {
+      return validTaskCommon(data)
+        && data.ownerId == request.auth.uid
+        && data.assigneeId == request.auth.uid
+        && data.createdBy == request.auth.uid
+        && data.workspaceId == null;
+    }
+
+    function validSharedTask(data) {
+      return validTaskCommon(data)
+        && data.ownerId == null
+        && data.workspaceId is string
+        && isWorkspaceMember(data.workspaceId)
+        && data.createdBy is string
+        && (data.assigneeId == null
+          || (data.assigneeId is string
+            && exists(/databases/$(database)/documents/workspaces/$(data.workspaceId)/members/$(data.assigneeId))));
+    }
+
+    function isPersonalNoteOwner(data) {
+      return signedIn()
+        && data.ownerId == request.auth.uid
+        && data.workspaceId == null;
+    }
+
+    function isSharedNoteMember(data) {
+      return signedIn()
+        && data.workspaceId is string
+        && isWorkspaceMember(data.workspaceId);
+    }
+
+    function validNoteCommon(data) {
+      return data.keys().hasAll([
+          'content',
+          'ownerId',
+          'workspaceId',
+          'visibility',
+          'isPinned',
+          'isArchived',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'description',
+          'content',
+          'ownerId',
+          'workspaceId',
+          'visibility',
+          'isPinned',
+          'isArchived',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && (!('title' in data) || (data.title is string && data.title.trim().size() >= 1 && data.title.size() <= 240))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 10000))
+        && data.content is string
+        && data.content.trim().size() >= 1
+        && data.content.size() <= 10300
+        && data.isPinned is bool
+        && data.isArchived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validPersonalNote(data) {
+      return validNoteCommon(data)
+        && data.ownerId == request.auth.uid
+        && data.workspaceId == null
+        && data.visibility == 'personal'
+        && data.createdBy == request.auth.uid;
+    }
+
+    function validSharedNote(data) {
+      return validNoteCommon(data)
+        && data.ownerId == null
+        && data.workspaceId is string
+        && isWorkspaceMember(data.workspaceId)
+        && data.visibility == 'shared'
+        && data.createdBy is string;
+    }
+
+    match /users/{uid} {
+      allow get: if isSelf(uid);
+      allow list: if false;
+      allow create: if isSelf(uid)
+        && validUserProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isSelf(uid)
+        && validUserProfile(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isPersonalTaskOwner(resource.data) || isSharedTaskMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && (
+          validPersonalTask(request.resource.data)
+          || (validSharedTask(request.resource.data)
+            && request.resource.data.createdBy == request.auth.uid)
+        );
+      allow update: if (
+          isPersonalTaskOwner(resource.data)
+          && validPersonalTask(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.workspaceId == resource.data.workspaceId
+          && request.resource.data.assigneeId == resource.data.assigneeId
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+        ) || (
+          isSharedTaskMember(resource.data)
+          && validSharedTask(request.resource.data)
+          && request.resource.data.ownerId == null
+          && request.resource.data.workspaceId == resource.data.workspaceId
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+        );
+      allow delete: if isPersonalTaskOwner(resource.data) || isSharedTaskMember(resource.data);
+    }
+
+    match /notes/{noteId} {
+      allow read: if isPersonalNoteOwner(resource.data) || isSharedNoteMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && (
+          validPersonalNote(request.resource.data)
+          || (validSharedNote(request.resource.data)
+            && request.resource.data.createdBy == request.auth.uid)
+        );
+      allow update: if (
+          isPersonalNoteOwner(resource.data)
+          && validPersonalNote(request.resource.data)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.workspaceId == resource.data.workspaceId
+          && request.resource.data.visibility == resource.data.visibility
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+        ) || (
+          isSharedNoteMember(resource.data)
+          && validSharedNote(request.resource.data)
+          && request.resource.data.ownerId == null
+          && request.resource.data.workspaceId == resource.data.workspaceId
+          && request.resource.data.visibility == resource.data.visibility
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+        );
+      allow delete: if isPersonalNoteOwner(resource.data) || isSharedNoteMember(resource.data);
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    function validWorkspace(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.name is string
+        && data.name.trim().size() >= 1
+        && data.name.size() <= 80
+        && data.ownerId is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validMemberDoc(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'joinedAt', 'inviteId'])
+        && data.uid == uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 2048))
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function validInviteDoc(data, inviteId) {
+      return data.keys().hasAll([
+          'codeHash',
+          'createdBy',
+          'expiresAt',
+          'maxUses',
+          'useCount',
+          'revoked',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'codeHash',
+          'createdBy',
+          'expiresAt',
+          'maxUses',
+          'useCount',
+          'revoked',
+          'createdAt'
+        ])
+        && data.codeHash == inviteId
+        && data.codeHash is string
+        && data.codeHash.size() == 64
+        && data.createdBy is string
+        && data.expiresAt is timestamp
+        && data.maxUses is int
+        && data.maxUses >= 1
+        && data.maxUses <= 50
+        && data.useCount is int
+        && data.useCount >= 0
+        && data.useCount <= data.maxUses
+        && data.revoked is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInviteConsume(workspaceId, inviteId) {
+      let invitePath = /databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(inviteId);
+      return exists(invitePath)
+        && get(invitePath).data.revoked == false
+        && get(invitePath).data.expiresAt > request.time
+        && get(invitePath).data.useCount < get(invitePath).data.maxUses
+        && getAfter(invitePath).data.useCount == get(invitePath).data.useCount + 1;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow read: if isWorkspaceMember(workspaceId);
+      allow create: if signedIn()
+        && validWorkspace(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role == 'owner';
+      allow update: if isWorkspaceOwner(workspaceId)
+        && validWorkspace(request.resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isWorkspaceOwner(workspaceId);
+
+      match /members/{uid} {
+        allow read: if isWorkspaceMember(workspaceId);
+        allow create: if signedIn()
+          && validMemberDoc(request.resource.data, uid)
+          && request.resource.data.joinedAt == request.time
+          && (
+            // Workspace bootstrap by creator: atomic batch with workspace creation.
+            (isSelf(uid)
+              && request.resource.data.role == 'owner'
+              && !('inviteId' in request.resource.data)
+              && !exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+              && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId))
+              && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid)
+            ||
+            // Owner-managed member addition fallback by Firebase UID.
+            (isWorkspaceOwner(workspaceId)
+              && request.resource.data.role == 'member'
+              && !('inviteId' in request.resource.data))
+            ||
+            // Atomic invite join: member doc + invite useCount increment in one transaction.
+            (isSelf(uid)
+              && request.resource.data.role == 'member'
+              && ('inviteId' in request.resource.data)
+              && request.resource.data.inviteId is string
+              && !exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid))
+              && isValidInviteConsume(workspaceId, request.resource.data.inviteId))
+          );
+        allow update: if false;
+        allow delete: if (isSelf(uid) && resource.data.role == 'member')
+          || (isWorkspaceOwner(workspaceId)
+            && (uid != request.auth.uid
+              || !existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId))));
+      }
+
+      match /invites/{inviteId} {
+        allow get: if signedIn();
+        allow list: if isWorkspaceOwner(workspaceId);
+        allow create: if isWorkspaceOwner(workspaceId)
+          && validInviteDoc(request.resource.data, inviteId)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.useCount == 0
+          && request.resource.data.revoked == false
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.createdAt == request.time;
+        allow update: if (
+            // Owner revokes invite.
+            isWorkspaceOwner(workspaceId)
+            && validInviteDoc(request.resource.data, inviteId)
+            && request.resource.data.codeHash == resource.data.codeHash
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.expiresAt == resource.data.expiresAt
+            && request.resource.data.maxUses == resource.data.maxUses
+            && request.resource.data.useCount == resource.data.useCount
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.revoked == true
+          ) || (
+            // Invitee consumes invite atomically while creating own member doc.
+            signedIn()
+            && !isWorkspaceMember(workspaceId)
+            && validInviteDoc(request.resource.data, inviteId)
+            && resource.data.revoked == false
+            && resource.data.expiresAt > request.time
+            && resource.data.useCount < resource.data.maxUses
+            && request.resource.data.useCount == resource.data.useCount + 1
+            && request.resource.data.codeHash == resource.data.codeHash
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.expiresAt == resource.data.expiresAt
+            && request.resource.data.maxUses == resource.data.maxUses
+            && request.resource.data.revoked == resource.data.revoked
+            && request.resource.data.createdAt == resource.data.createdAt
+            && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.inviteId == inviteId
+          );
+        allow delete: if isWorkspaceOwner(workspaceId);
+      }
+    }
+
+    // Collection group read for listing workspaces the signed-in user belongs to.
+    match /{path=**}/members/{memberUid} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

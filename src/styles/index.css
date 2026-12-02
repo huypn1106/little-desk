@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #ffffff;
+  --color-paper-elevated: #ffffff;
+  --color-sand: #f4f6f8;
+  --color-sand-strong: #dfe3e8;
+  --color-charcoal: #212b36;
+  --color-charcoal-muted: #637381;
+  --color-olive: #e27d98;
+  --color-olive-hover: #c85f7c;
+  --color-olive-soft: #fcebf0;
+  --color-olive-glow: rgba(226, 125, 152, 0.28);
+  --color-border: #e5e8eb;
+  --color-error-main: #ff5630;
+  --color-error-dark: #b71d18;
+  --color-error-soft: #ffe9d5;
+  --color-warning-soft: #fff5cc;
+  --color-warning-dark: #b76e00;
+  --font-sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  *::-webkit-scrollbar {
+    width: 0.5em;
+    height: 0.5em;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(145, 158, 171, 0.35);
+    border-radius: 10px;
+  }
+
+  html,
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-charcoal);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-olive);
+    outline-offset: 2px;
+  }
+}
+
+@utility card-surface {
+  border-radius: 16px;
+  background-color: var(--color-paper-elevated);
+  border: 1px solid rgba(145, 158, 171, 0.16);
+  box-shadow: 0 0 2px 0 rgba(145, 158, 171, 0.2), 0 12px 24px -4px rgba(145, 158, 171, 0.12);
+}
+
+@utility dialog-surface {
+  border-radius: 16px;
+  background-color: var(--color-paper-elevated);
+  box-shadow: -40px 40px 80px -8px rgba(145, 158, 171, 0.24);
+}
+
+@utility btn-primary {
+  border-radius: 24px;
+  background-color: var(--color-olive);
+  color: #ffffff;
+  font-weight: 600;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+  &:hover:not(:disabled) {
+    background-color: var(--color-olive-hover);
+    box-shadow: 0 8px 16px 0 var(--color-olive-glow);
+  }
+}
+
+@utility btn-outlined {
+  border-radius: 24px;
+  border: 1px solid rgba(145, 158, 171, 0.32);
+  background-color: #ffffff;
+  color: var(--color-charcoal);
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease;
+  &:hover:not(:disabled) {
+    background-color: rgba(145, 158, 171, 0.08);
+    border-color: var(--color-charcoal);
+  }
+}
+
+@utility btn-soft {
+  border-radius: 24px;
+  background-color: var(--color-olive-soft);
+  color: var(--color-olive-hover);
+  font-weight: 600;
+  transition: filter 150ms ease;
+  &:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
+}
+
+@utility input-pill {
+  border-radius: 24px;
+  border: 1px solid rgba(145, 158, 171, 0.32);
+  background-color: #ffffff;
+  transition: border-color 150ms ease;
+  &:focus {
+    outline: none;
+    border-color: var(--color-charcoal);
+  }
+}
