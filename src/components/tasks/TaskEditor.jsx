@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, StickyNote, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, StickyNote, X } from 'lucide-react';
 import { formatDateInput } from '../../utils/dateUtils';
 import {
   TASK_PRIORITIES,
@@ -15,34 +15,37 @@ export function TaskEditor({
   members = null,
   onCreate,
   onSave,
+  onClone,
   onToggleArchive,
   onConvertToNote,
   onClose,
 }) {
   const isOpen = Boolean(task || createDefaults);
   const isCreate = !task && Boolean(createDefaults);
-  const initialStatus = task?.status || createDefaults?.status || 'todo';
+  const source = task || createDefaults;
+  const initialStatus = source?.status || 'todo';
 
-  const [title, setTitle] = useState(task?.title || '');
-  const [description, setDescription] = useState(task?.description || '');
+  const [title, setTitle] = useState(source?.title || '');
+  const [description, setDescription] = useState(source?.description || '');
   const [status, setStatus] = useState(initialStatus);
-  const [priority, setPriority] = useState(task?.priority || 'normal');
-  const [progress, setProgress] = useState(normalizeTaskProgress(task?.progress, initialStatus));
-  const [dueDate, setDueDate] = useState(formatDateInput(task?.dueDate));
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId || '');
+  const [priority, setPriority] = useState(source?.priority || 'normal');
+  const [progress, setProgress] = useState(normalizeTaskProgress(source?.progress, initialStatus));
+  const [dueDate, setDueDate] = useState(formatDateInput(source?.dueDate));
+  const [assigneeId, setAssigneeId] = useState(source?.assigneeId || '');
   const [saving, setSaving] = useState(false);
   const [converting, setConverting] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const nextStatus = task?.status || createDefaults?.status || 'todo';
-    setTitle(task?.title || '');
-    setDescription(task?.description || '');
+    const nextSource = task || createDefaults;
+    const nextStatus = nextSource?.status || 'todo';
+    setTitle(nextSource?.title || '');
+    setDescription(nextSource?.description || '');
     setStatus(nextStatus);
-    setPriority(task?.priority || 'normal');
-    setProgress(normalizeTaskProgress(task?.progress, nextStatus));
-    setDueDate(formatDateInput(task?.dueDate));
-    setAssigneeId(task?.assigneeId || '');
+    setPriority(nextSource?.priority || 'normal');
+    setProgress(normalizeTaskProgress(nextSource?.progress, nextStatus));
+    setDueDate(formatDateInput(nextSource?.dueDate));
+    setAssigneeId(nextSource?.assigneeId || '');
     setError(null);
   }, [task, createDefaults]);
 
@@ -136,7 +139,7 @@ export function TaskEditor({
       >
         <div className="flex items-center justify-between border-b border-dashed border-border pb-3">
           <h2 id="task-editor-title" className="text-base font-bold text-charcoal">
-            {isCreate ? 'New task' : 'Edit task'}
+            {isCreate ? (createDefaults?.isClone ? 'Clone task' : 'New task') : 'Edit task'}
           </h2>
           <button
             type="button"
@@ -292,6 +295,17 @@ export function TaskEditor({
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-4">
           <div className="flex flex-wrap items-center gap-2">
+            {!isCreate && onClone ? (
+              <button
+                type="button"
+                onClick={() => onClone(task)}
+                disabled={saving || converting}
+                className="btn-outlined inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-60"
+              >
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Clone</span>
+              </button>
+            ) : null}
             {!isCreate && onToggleArchive ? (
               <button
                 type="button"

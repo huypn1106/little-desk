@@ -26,6 +26,31 @@ export function normalizeTaskTitle(rawTitle) {
   return rawTitle.trim();
 }
 
+export function buildCloneTaskTitle(rawTitle = '') {
+  const clean = normalizeTaskTitle(rawTitle) || 'Untitled task';
+  const match = clean.match(/^(.*?)\s*\(Copy(?:\s+(\d+))?\)$/i);
+  const base = match ? match[1].trim() || 'Untitled task' : clean;
+  const nextNum = match ? (match[2] ? Number(match[2]) + 1 : 2) : null;
+  const suffix = nextNum ? ` (Copy ${nextNum})` : ' (Copy)';
+  const maxBaseLen = Math.max(1, MAX_TASK_TITLE_LENGTH - suffix.length);
+  return `${base.slice(0, maxBaseLen)}${suffix}`;
+}
+
+export function buildCloneTaskDefaults(task) {
+  if (!task) return { status: 'todo' };
+  const status = TASK_STATUSES.includes(task.status) ? task.status : 'todo';
+  return {
+    isClone: true,
+    title: buildCloneTaskTitle(task.title),
+    description: typeof task.description === 'string' ? task.description : '',
+    status,
+    priority: TASK_PRIORITIES.includes(task.priority) ? task.priority : 'normal',
+    progress: normalizeTaskProgress(task.progress, status),
+    dueDate: task.dueDate || null,
+    assigneeId: task.assigneeId || '',
+  };
+}
+
 export function validateTaskInput({
   title,
   description = '',

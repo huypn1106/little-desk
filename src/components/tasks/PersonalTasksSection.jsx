@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { usePersonalTasks } from '../../hooks/usePersonalTasks';
 import { useToast } from '../../hooks/useToast';
 import { filterTasks, sortTasksByDueDateThenCreatedAt } from '../../services/taskService';
+import { buildCloneTaskDefaults } from '../../utils/validation';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ErrorState } from '../common/ErrorState';
 import { LoadingState } from '../common/LoadingState';
@@ -55,7 +56,7 @@ export function PersonalTasksSection({
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [dueFilter, setDueFilter] = useState('all');
-  const [creatingStatus, setCreatingStatus] = useState(null);
+  const [createDefaults, setCreateDefaults] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
   const [deletingTask, setDeletingTask] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -82,9 +83,15 @@ export function PersonalTasksSection({
   }, [tasks, excludeDone, statusFilter, priorityFilter, dueFilter, archivedFilter, searchQuery, sortByDueDate]);
 
   const handleCaptureTask = async (input) => {
+    const isClone = Boolean(createDefaults?.isClone);
     const id = await addTask(input);
-    showToast('Task saved.');
+    showToast(isClone ? 'Task cloned.' : 'Task saved.');
     return id;
+  };
+
+  const handleCloneTask = (task) => {
+    setEditingTask(null);
+    setCreateDefaults(buildCloneTaskDefaults(task));
   };
 
   const handleToggleDone = async (task) => {
@@ -173,7 +180,7 @@ export function PersonalTasksSection({
             <button
               type="button"
               data-quick-capture="true"
-              onClick={() => setCreatingStatus('todo')}
+              onClick={() => setCreateDefaults({ status: 'todo' })}
               className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -229,8 +236,11 @@ export function PersonalTasksSection({
             hasMore={hasMore}
             onLoadMore={loadMore}
             onPatchTask={handlePatchTask}
-            onAddTask={showCapture ? (colStatus) => setCreatingStatus(colStatus) : undefined}
+            onAddTask={
+              showCapture ? (colStatus) => setCreateDefaults({ status: colStatus }) : undefined
+            }
             onEdit={setEditingTask}
+            onClone={handleCloneTask}
             onArchive={handleToggleArchive}
             onArchiveDone={archivedFilter === 'active' ? handleArchiveDone : undefined}
             onDelete={setDeletingTask}
@@ -242,6 +252,7 @@ export function PersonalTasksSection({
             onLoadMore={loadMore}
             onToggleDone={handleToggleDone}
             onEdit={setEditingTask}
+            onClone={handleCloneTask}
             onArchive={handleToggleArchive}
             onDelete={setDeletingTask}
             emptyTitle={searchQuery ? 'No matching tasks' : emptyTitle}
@@ -254,14 +265,15 @@ export function PersonalTasksSection({
 
       <TaskEditor
         task={editingTask}
-        createDefaults={creatingStatus ? { status: creatingStatus } : null}
+        createDefaults={createDefaults}
         onCreate={handleCaptureTask}
         onSave={editTask}
+        onClone={handleCloneTask}
         onToggleArchive={handleToggleArchive}
         onConvertToNote={handleConvertToNote}
         onClose={() => {
           setEditingTask(null);
-          setCreatingStatus(null);
+          setCreateDefaults(null);
         }}
       />
 

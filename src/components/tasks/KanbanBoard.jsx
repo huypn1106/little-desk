@@ -59,6 +59,7 @@ export function KanbanBoard({
   onPatchTask,
   onAddTask,
   onEdit,
+  onClone,
   onArchive,
   onArchiveDone,
   onDelete,
@@ -212,6 +213,7 @@ export function KanbanBoard({
                         onPatchTask(t, { progress: nextProgress })
                       }
                       onEdit={onEdit}
+                      onClone={onClone}
                       onArchive={onArchive}
                       onDelete={onDelete}
                       onDragStart={handleDragStart}

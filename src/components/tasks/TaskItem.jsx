@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Check, Pencil, Trash2, User } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Copy, Pencil, Trash2, User } from 'lucide-react';
 import { formatShortDate, isOverdue } from '../../utils/dateUtils';
 
 const PRIORITY_STYLES = {
@@ -11,6 +11,7 @@ export function TaskItem({
   assigneeName = null,
   onToggleDone,
   onEdit,
+  onClone,
   onArchive,
   onDelete,
 }) {
@@ -101,6 +102,17 @@ export function TaskItem({
       </div>
 
       <div className="flex shrink-0 items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+        {onClone ? (
+          <button
+            type="button"
+            onClick={() => onClone(task)}
+            aria-label={`Clone "${task.title}"`}
+            title="Clone task"
+            className="rounded-full p-1.5 text-charcoal-muted hover:bg-sand hover:text-charcoal"
+          >
+            <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+        ) : null}
         {onArchive ? (
           <button
             type="button"

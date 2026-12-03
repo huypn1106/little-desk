@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Archive, Plus } from 'lucide-react';
 import { useToast } from '../../hooks/useToast';
 import { filterTasks, sortTasksByDueDateThenCreatedAt } from '../../services/taskService';
+import { buildCloneTaskDefaults } from '../../utils/validation';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ErrorState } from '../common/ErrorState';
 import { LoadingState } from '../common/LoadingState';
@@ -45,7 +46,7 @@ export function WorkspaceTasksTab({
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [dueFilter, setDueFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
-  const [creatingStatus, setCreatingStatus] = useState(null);
+  const [createDefaults, setCreateDefaults] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
   const [deletingTask, setDeletingTask] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -74,9 +75,15 @@ export function WorkspaceTasksTab({
   }, [tasks, statusFilter, priorityFilter, dueFilter, assigneeFilter, showArchived, searchQuery]);
 
   const handleCaptureTask = async (input) => {
+    const isClone = Boolean(createDefaults?.isClone);
     const id = await addTask(input);
-    showToast('Shared task saved.');
+    showToast(isClone ? 'Shared task cloned.' : 'Shared task saved.');
     return id;
+  };
+
+  const handleCloneTask = (task) => {
+    setEditingTask(null);
+    setCreateDefaults(buildCloneTaskDefaults(task));
   };
 
   const handleToggleDone = async (task) => {
@@ -155,7 +162,7 @@ export function WorkspaceTasksTab({
             <button
               type="button"
               data-quick-capture="true"
-              onClick={() => setCreatingStatus('todo')}
+              onClick={() => setCreateDefaults({ status: 'todo' })}
               className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -223,8 +230,9 @@ export function WorkspaceTasksTab({
             hasMore={hasMore}
             onLoadMore={loadMore}
             onPatchTask={handlePatchTask}
-            onAddTask={(colStatus) => setCreatingStatus(colStatus)}
+            onAddTask={(colStatus) => setCreateDefaults({ status: colStatus })}
             onEdit={setEditingTask}
+            onClone={handleCloneTask}
             onArchive={handleToggleArchive}
             onArchiveDone={handleArchiveDone}
             onDelete={setDeletingTask}
@@ -237,6 +245,7 @@ export function WorkspaceTasksTab({
             onLoadMore={loadMore}
             onToggleDone={handleToggleDone}
             onEdit={setEditingTask}
+            onClone={handleCloneTask}
             onArchive={handleToggleArchive}
             onDelete={setDeletingTask}
             emptyTitle={
@@ -259,14 +268,15 @@ export function WorkspaceTasksTab({
 
       <TaskEditor
         task={editingTask}
-        createDefaults={creatingStatus ? { status: creatingStatus } : null}
+        createDefaults={createDefaults}
         members={members}
         onCreate={handleCaptureTask}
         onSave={editTask}
+        onClone={handleCloneTask}
         onToggleArchive={handleToggleArchive}
         onClose={() => {
           setEditingTask(null);
-          setCreatingStatus(null);
+          setCreateDefaults(null);
         }}
       />
 

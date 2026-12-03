@@ -10,6 +10,7 @@ export function TaskList({
   onLoadMore,
   onToggleDone,
   onEdit,
+  onClone,
   onArchive,
   onDelete,
   emptyTitle = 'No tasks here',
@@ -44,6 +45,7 @@ export function TaskList({
             }
             onToggleDone={onToggleDone}
             onEdit={onEdit}
+            onClone={onClone}
             onArchive={onArchive}
             onDelete={onDelete}
           />

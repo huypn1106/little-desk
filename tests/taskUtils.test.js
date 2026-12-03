@@ -7,7 +7,13 @@ import {
   isUpcoming,
   parseDateInput,
 } from '../src/utils/dateUtils';
-import { normalizeTaskProgress, validateTaskInput } from '../src/utils/validation';
+import {
+  MAX_TASK_TITLE_LENGTH,
+  buildCloneTaskDefaults,
+  buildCloneTaskTitle,
+  normalizeTaskProgress,
+  validateTaskInput,
+} from '../src/utils/validation';
 import { filterTasks, sortTasksByDueDateThenCreatedAt } from '../src/services/taskService';
 
 describe('dateUtils', () => {
@@ -140,5 +146,37 @@ describe('task sorting and filtering', () => {
     expect(filterTasks(tasks, { archived: 'active' }).map((t) => t.id)).toEqual(['1', '2']);
     expect(filterTasks(tasks, { archived: 'archived' }).map((t) => t.id)).toEqual(['3']);
     expect(filterTasks(tasks, { archived: 'all' }).map((t) => t.id)).toEqual(['1', '2', '3']);
+  });
+
+  it('builds distinct clone titles within max length and prefills clone defaults', () => {
+    expect(buildCloneTaskTitle('Deploy app')).toBe('Deploy app (Copy)');
+    expect(buildCloneTaskTitle('Deploy app (Copy)')).toBe('Deploy app (Copy 2)');
+    expect(buildCloneTaskTitle('Deploy app (Copy 2)')).toBe('Deploy app (Copy 3)');
+    expect(buildCloneTaskTitle('a'.repeat(MAX_TASK_TITLE_LENGTH)).length).toBeLessThanOrEqual(
+      MAX_TASK_TITLE_LENGTH
+    );
+
+    const due = new Date(2026, 11, 5, 12, 0);
+    expect(
+      buildCloneTaskDefaults({
+        id: 't1',
+        title: 'Prepare demo',
+        description: 'Slides + notes',
+        status: 'review',
+        priority: 'high',
+        progress: 80,
+        dueDate: due,
+        assigneeId: 'u-1',
+      })
+    ).toEqual({
+      isClone: true,
+      title: 'Prepare demo (Copy)',
+      description: 'Slides + notes',
+      status: 'review',
+      priority: 'high',
+      progress: 80,
+      dueDate: due,
+      assigneeId: 'u-1',
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Copy, Pencil, Trash2 } from 'lucide-react';
 import { formatShortDate, isOverdue } from '../../utils/dateUtils';
 import { normalizeTaskProgress } from '../../utils/validation';
 
@@ -18,6 +18,7 @@ export function KanbanCard({
   onMoveRight,
   onChangeProgress,
   onEdit,
+  onClone,
   onArchive,
   onDelete,
   onDragStart,
@@ -129,6 +130,17 @@ export function KanbanCard({
         </div>
 
         <div className="flex items-center gap-1">
+          {onClone ? (
+            <button
+              type="button"
+              onClick={() => onClone(task)}
+              aria-label={`Clone "${task.title}"`}
+              title="Clone task"
+              className={`rounded-full bg-white/70 p-1 transition-colors hover:bg-white ${columnTheme.titleColor}`}
+            >
+              <Copy className="h-3 w-3" strokeWidth={2} />
+            </button>
+          ) : null}
           {onArchive ? (
             <button
               type="button"
